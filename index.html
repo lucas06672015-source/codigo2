@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#4F46E5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <title>Leitor de Código Fonte</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .highlight { color: #4F46E5; }
+  </style>
+
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col items-center p-4">
+
+  <header class="w-full max-w-3xl text-center mb-8">
+    <h1 class="text-4xl font-bold text-gray-800 mb-2">Leitor de Código Fonte</h1>
+    <p class="text-lg text-gray-600">Selecione um arquivo <strong>.html</strong> ou <strong>.apk</strong> (até 500 MB) e veja o conteúdo completo.</p>
+  </header>
+
+  <main class="w-full max-w-3xl flex flex-col gap-6">
+
+    <!-- Upload -->
+    <section class="bg-white rounded-xl shadow-md p-6 flex flex-col items-center">
+      <label for="fileInput" class="cursor-pointer flex items-center gap-2 text-gray-700 hover:text-highlight transition-colors">
+        <svg class="w-6 h-6 text-highlight" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M4 12l4-4m0 0l4 4m-4-4v12"/>
+        </svg>
+        <span class="underline">Clique aqui para escolher o arquivo</span>
+      </label>
+      <input id="fileInput" type="file" accept=".html,.apk" class="hidden">
+      <p id="sizeInfo" class="mt-2 text-sm text-gray-500"></p>
+    </section>
+
+    <!-- Output -->
+    <section class="flex flex-col gap-2">
+      <textarea id="output" rows="15" readonly
+                class="w-full p-4 rounded-xl border border-gray-200 focus:border-highlight focus:ring-2 focus:ring-highlight focus:outline-none shadow-sm bg-gray-100 text-sm font-mono text-gray-800 resize-none"></textarea>
+      <button id="copyBtn"
+              class="self-end bg-highlight text-white px-4 py-2 rounded-full hover:bg-indigo-600 transition-colors disabled:opacity-50 disabled:pointer-events-none">
+        Copiar para a área de transferência
+      </button>
+    </section>
+
+  </main>
+
+  <footer class="mt-12 text-center text-gray-400 text-sm">
+    © 2026 Leitor de Código Fonte – <a href="https://github.com" class="underline hover:text-highlight">GitHub</a>
+  </footer>
+
+  <script>
+    // Funções auxiliares
+    const MAX_SIZE = 500 * 1024 * 1024; // 500 MB
+
+    const fileInput = document.getElementById('fileInput');
+    const output = document.getElementById('output');
+    const copyBtn = document.getElementById('copyBtn');
+    const sizeInfo = document.getElementById('sizeInfo');
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      // Verifica tamanho
+      if (file.size > MAX_SIZE) {
+        alert('Arquivo muito grande! O limite é 500 MB.');
+        fileInput.value = '';
+        return;
+      }
+
+      sizeInfo.textContent = `Arquivo selecionado: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+
+      // Lê o arquivo como texto (para .html) ou como base64 (para .apk)
+      const reader = new FileReader();
+
+      reader.onload = function(event) {
+        const result = event.target.result;
+        if (file.type === 'application/vnd.android.package-archive' || file.name.endsWith('.apk')) {
+          // Exibe como Base64 para visualização segura
+          output.value = `--- Conteúdo Base64 do APK (${file.name}) ---\n\n${result}`;
+        } else {
+          // HTML ou texto simples
+          output.value = result;
+        }
+        copyBtn.disabled = false;
+      };
+
+      reader.onerror = function() {
+        alert('Erro ao ler o arquivo.');
+        copyBtn.disabled = true;
+      };
+
+      // Decisão de leitura
+      if (file.name.endsWith('.apk')) {
+        // Leitura como base64
+        reader.readAsDataURL(file); // DataURL já contém base64
+      } else {
+        // Leitura como texto (UTF-8)
+        reader.readAsText(file);
+      }
+    });
+
+    // Copiar para a área de transferência
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(output.value);
+        copyBtn.textContent = 'Copiado!';
+        setTimeout(() => copyBtn.textContent = 'Copiar para a área de transferência', 1500);
+      } catch (err) {
+        alert('Falha ao copiar: ' + err);
+      }
+    });
+
+    // Registro do Service Worker (PWA)
+    if (location.protocol === 'https:') {
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('sw.js')
+            .then(reg => console.log('Service Worker registrado', reg))
+            .catch(err => console.error('Erro ao registrar Service Worker', err));
+        }
+      } catch (e) {
+        console.error('Service Worker registration failed', e);
+      }
+    }
+  </script>
+</body>
+</html>
